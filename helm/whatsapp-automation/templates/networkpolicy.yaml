@@ -1,0 +1,262 @@
+{{- if .Values.api.networkPolicy.enabled -}}
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ include "whatsapp-automation.fullname" . }}-api
+  namespace: {{ .Values.namespace.name | default .Release.Namespace }}
+  labels:
+    {{- include "whatsapp-automation.componentLabels" "api" . | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      {{- include "whatsapp-automation.componentSelectorLabels" "api" . | nindent 6 }}
+  policyTypes:
+    - Ingress
+    - Egress
+  ingress:
+    {{- toYaml .Values.api.networkPolicy.ingress | nindent 4 }}
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              name: kube-system
+      ports:
+        - protocol: TCP
+          port: 53
+        - protocol: UDP
+          port: 53
+    - to:
+        - namespaceSelector: {}
+      ports:
+        - protocol: TCP
+          port: 443
+    - to:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: {{ include "whatsapp-automation.name" . }}-postgresql
+      ports:
+        - protocol: TCP
+          port: 5432
+    - to:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: {{ include "whatsapp-automation.name" . }}-redis
+      ports:
+        - protocol: TCP
+          port: 6379
+    - to:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: {{ include "whatsapp-automation.name" . }}-minio
+      ports:
+        - protocol: TCP
+          port: 9000
+    - to:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: {{ include "whatsapp-automation.name" . }}-meilisearch
+      ports:
+        - protocol: TCP
+          port: 7700
+    {{- if .Values.monitoring.serviceMonitor.enabled }}
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              name: monitoring
+      ports:
+        - protocol: TCP
+          port: 9090
+    {{- end }}
+{{- end }}
+
+{{- if .Values.worker.networkPolicy.enabled -}}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ include "whatsapp-automation.fullname" . }}-worker
+  namespace: {{ .Values.namespace.name | default .Release.Namespace }}
+  labels:
+    {{- include "whatsapp-automation.componentLabels" "worker" . | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      {{- include "whatsapp-automation.componentSelectorLabels" "worker" . | nindent 6 }}
+  policyTypes:
+    - Ingress
+    - Egress
+  ingress:
+    {{- toYaml .Values.worker.networkPolicy.ingress | nindent 4 }}
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              name: kube-system
+      ports:
+        - protocol: TCP
+          port: 53
+        - protocol: UDP
+          port: 53
+    - to:
+        - namespaceSelector: {}
+      ports:
+        - protocol: TCP
+          port: 443
+    - to:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: {{ include "whatsapp-automation.name" . }}-postgresql
+      ports:
+        - protocol: TCP
+          port: 5432
+    - to:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: {{ include "whatsapp-automation.name" . }}-redis
+      ports:
+        - protocol: TCP
+          port: 6379
+    - to:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: {{ include "whatsapp-automation.name" . }}-minio
+      ports:
+        - protocol: TCP
+          port: 9000
+    - to:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: {{ include "whatsapp-automation.name" . }}-meilisearch
+      ports:
+        - protocol: TCP
+          port: 7700
+    - to:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: {{ include "whatsapp-automation.name" . }}-api
+      ports:
+        - protocol: TCP
+          port: 8000
+    {{- if .Values.monitoring.serviceMonitor.enabled }}
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              name: monitoring
+      ports:
+        - protocol: TCP
+          port: 9090
+    {{- end }}
+{{- end }}
+
+{{- if .Values.dashboard.networkPolicy.enabled -}}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ include "whatsapp-automation.fullname" . }}-dashboard
+  namespace: {{ .Values.namespace.name | default .Release.Namespace }}
+  labels:
+    {{- include "whatsapp-automation.componentLabels" "dashboard" . | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      {{- include "whatsapp-automation.componentSelectorLabels" "dashboard" . | nindent 6 }}
+  policyTypes:
+    - Ingress
+    - Egress
+  ingress:
+    {{- toYaml .Values.dashboard.networkPolicy.ingress | nindent 4 }}
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              name: kube-system
+      ports:
+        - protocol: TCP
+          port: 53
+        - protocol: UDP
+          port: 53
+    - to:
+        - namespaceSelector: {}
+      ports:
+        - protocol: TCP
+          port: 443
+    - to:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: {{ include "whatsapp-automation.name" . }}-api
+      ports:
+        - protocol: TCP
+          port: 8000
+    {{- if .Values.monitoring.serviceMonitor.enabled }}
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              name: monitoring
+      ports:
+        - protocol: TCP
+          port: 9090
+    {{- end }}
+{{- end }}
+
+{{- if .Values.scheduler.enabled -}}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ include "whatsapp-automation.fullname" . }}-scheduler
+  namespace: {{ .Values.namespace.name | default .Release.Namespace }}
+  labels:
+    {{- include "whatsapp-automation.componentLabels" "scheduler" . | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      {{- include "whatsapp-automation.componentSelectorLabels" "scheduler" . | nindent 6 }}
+  policyTypes:
+    - Ingress
+    - Egress
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: {{ include "whatsapp-automation.name" . }}-api
+      ports:
+        - protocol: TCP
+          port: 8002
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              name: kube-system
+      ports:
+        - protocol: TCP
+          port: 53
+        - protocol: UDP
+          port: 53
+    - to:
+        - namespaceSelector: {}
+      ports:
+        - protocol: TCP
+          port: 443
+    - to:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: {{ include "whatsapp-automation.name" . }}-postgresql
+      ports:
+        - protocol: TCP
+          port: 5432
+    - to:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: {{ include "whatsapp-automation.name" . }}-redis
+      ports:
+        - protocol: TCP
+          port: 6379
+    - to:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: {{ include "whatsapp-automation.name" . }}-api
+      ports:
+        - protocol: TCP
+          port: 8000
+{{- end }}

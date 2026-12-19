@@ -1,0 +1,329 @@
+[build-system]
+requires = ["setuptools>=68.0", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "whatsapp-automation"
+version = "0.1.0"
+description = "Production-grade, multi-tenant WhatsApp data platform"
+readme = "README.md"
+requires-python = ">=3.11"
+license = {text = "MIT"}
+authors = [
+    {name = "Bipin", email = "bipin@echelonxventures.com"}
+]
+maintainers = [
+    {name = "EchelonX Ventures", email = "projects@echelonxventures.com"}
+]
+keywords = [
+    "whatsapp",
+    "automation",
+    "chat",
+    "analytics",
+    "data-platform",
+    "multi-tenant",
+    "ingestion"
+]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Developers",
+    "Intended Audience :: System Administrators",
+    "License :: OSI Approved :: MIT License",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Topic :: Communications :: Chat",
+    "Topic :: Database",
+    "Topic :: Office/Business",
+    "Topic :: System :: Monitoring",
+]
+dependencies = [
+    # Core
+    "pydantic>=2.6,<3",
+    "pydantic-settings>=2.2,<3",
+    "python-dotenv>=1.0,<2",
+    
+    # Database
+    "sqlalchemy>=2.0,<3",
+    "alembic>=1.13,<2",
+    "asyncpg>=0.29,<1",
+    "aiosqlite>=0.19,<1",
+    
+    # API
+    "fastapi>=0.109,<1",
+    "uvicorn[standard]>=0.27,<1",
+    "python-multipart>=0.0.6,<1",
+    
+    # Auth & Security
+    "python-jose[cryptography]>=3.3,<4",
+    "passlib[bcrypt]>=1.7,<2",
+    "python-multipart>=0.0.6,<1",
+    "oauthlib>=3.2,<4",
+    "authlib>=1.3,<2",
+    "cryptography>=42.0,<43",
+    
+    # CLI
+    "typer[all]>=0.9,<1",
+    "rich>=13.7,<14",
+    
+    # Observability
+    "opentelemetry-api>=1.22,<2",
+    "opentelemetry-sdk>=1.22,<2",
+    "opentelemetry-exporter-otlp>=1.22,<2",
+    "opentelemetry-instrumentation-fastapi>=0.42,<1",
+    "opentelemetry-instrumentation-sqlalchemy>=0.42,<1",
+    "opentelemetry-instrumentation-redis>=0.42,<1",
+    "prometheus-client>=0.19,<1",
+    "structlog>=24.1,<25",
+    
+    # Storage
+    "boto3>=1.34,<2",
+    "minio>=7.2,<8",
+    
+    # Utilities
+    "python-dateutil>=2.8,<3",
+    "pytz>=2024.1,<2025",
+    "tenacity>=8.2,<9",
+    "httpx>=0.26,<1",
+    "email-validator>=2.1,<3",
+    
+    # Task Queue
+    "celery>=5.3,<6",
+    "redis>=5.0,<6",
+    
+    # Search
+    "meilisearch>=0.30,<1",
+]
+
+[project.optional-dependencies]
+dev = [
+    # Testing
+    "pytest>=7.4,<8",
+    "pytest-asyncio>=0.23,<1",
+    "pytest-cov>=4.1,<5",
+    "pytest-mock>=3.12,<4",
+    "pytest-xdist>=3.5,<4",
+    "pytest-timeout>=2.2,<3",
+    "pytest-benchmark>=4.0,<5",
+    "hypothesis>=6.92,<7",
+    "faker>=25.0,<26",
+    
+    # Testcontainers for integration tests
+    "testcontainers>=4.6,<5",
+    
+    # Type checking
+    "mypy>=1.8,<2",
+    "mypy-extensions>=1.0,<2",
+    "types-python-dateutil>=2.8,<3",
+    "types-pytz>=2024.1,<2025",
+    
+    # Linting & Formatting
+    "ruff>=0.3,<1",
+    "black>=24.1,<25",
+    "isort>=5.13,<6",
+    
+    # Pre-commit
+    "pre-commit>=3.6,<4",
+    
+    # Documentation
+    "mkdocs>=1.5,<2",
+    "mkdocs-material>=9.5,<10",
+    "mkdocstrings[python]>=0.25,<1",
+    
+    # Development tools
+    "ipython>=8.18,<9",
+    "ipdb>=0.13,<1",
+    "httpx>=0.26,<1",
+]
+
+docs = [
+    "mkdocs>=1.5,<2",
+    "mkdocs-material>=9.5,<10",
+    "mkdocstrings[python]>=0.25,<1",
+]
+
+load = [
+    "locust>=2.17,<3",
+]
+
+chaos = [
+    "chaostoolkit>=2.3,<3",
+    "chaostoolkit-kubernetes>=0.10,<1",
+]
+
+[project.entry-points]
+console_scripts = [
+    "whatsapp-sync = whatsapp_sync.cli.main:app",
+]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+include = ["whatsapp_sync*"]
+
+[tool.ruff]
+target-version = "py311"
+line-length = 100
+select = [
+    "E",   # pycodestyle errors
+    "W",   # pycodestyle warnings
+    "F",   # pyflakes
+    "I",   # isort
+    "N",   # pep8-naming
+    "UP",  # pyupgrade
+    "B",   # flake8-bugbear
+    "C4",  # flake8-comprehensions
+    "DTZ", # flake8-datetimez
+    "T10", # flake8-debugger
+    "PT",  # flake8-pytest-style
+    "Q",   # flake8-quotes
+    "RUF", # ruff-specific rules
+    "S",   # flake8-bandit (security)
+    "ARG", # flake8-unused-arguments
+    "ERA", # eradicate (commented code)
+    "PL",  # pylint
+    "TRY", # tryceratops
+]
+ignore = [
+    "S101", 
+    "S106", 
+    "TRY003", 
+    "PLW0613", 
+]
+per-file-ignores = {
+    "tests/*": ["S101", "PT011", "PT012"],
+    "src/whatsapp_sync/config/*": ["S106"],
+}
+exclude = [
+    ".git",
+    ".venv",
+    "venv",
+    "env",
+    "build",
+    "dist",
+    "*.egg-info",
+    "__pycache__",
+    ".mypy_cache",
+    ".pytest_cache",
+    ".ruff_cache",
+    "node_modules",
+    "data",
+    "exports",
+]
+
+[tool.ruff.format]
+quote-style = "double"
+indent-style = "space"
+skip-magic-trailing-comma = true
+line-ending = "lf"
+
+[tool.ruff.isort]
+known-first-party = ["whatsapp_sync"]
+combine-as-imports = true
+
+[tool.black]
+target-version = ["py311"]
+line-length = 100
+skip-string-normalization = false
+preview = true
+
+[tool.mypy]
+python_version = "3.11"
+warn_return_any = true
+warn_unused_configs = true
+disallow_untyped_defs = true
+disallow_incomplete_defs = true
+check_untyped_defs = true
+no_implicit_optional = true
+strict_equality = true
+show_error_codes = true
+pretty = true
+enable_error_code = ["ignore-without-action"]
+exclude = [
+    ".venv",
+    "venv",
+    "env",
+    "build",
+    "dist",
+    "*.egg-info",
+    "__pycache__",
+    ".mypy_cache",
+    ".pytest_cache",
+    ".ruff_cache",
+    "node_modules",
+    "data",
+    "exports",
+    "tests",
+]
+
+[[tool.mypy.overrides]]
+module = [
+    "tests.*",
+    "sqlalchemy.*",
+    "pydantic.*",
+]
+disallow_untyped_defs = false
+check_untyped_defs = false
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+testpaths = ["tests"]
+python_files = ["test_*.py", "*_test.py"]
+python_classes = ["Test*"]
+python_functions = ["test_*"]
+addopts = [
+    "--strict-markers",
+    "--strict-config",
+    "--tb=short",
+    "-ra",
+    "--durations=10",
+]
+markers = [
+    "unit: Unit tests",
+    "integration: Integration tests (require services)",
+    "contract: Contract tests",
+    "load: Load tests",
+    "chaos: Chaos engineering tests",
+    "slow: Slow tests",
+    "security: Security-focused tests",
+]
+
+[tool.coverage.run]
+source = ["src/whatsapp_sync"]
+omit = [
+    "*/tests/*",
+    "*/migrations/*",
+    "*/conftest.py",
+]
+branch = true
+parallel = true
+
+[tool.coverage.report]
+exclude_lines = [
+    "pragma: no cover",
+    "def __repr__",
+    "raise AssertionError",
+    "raise NotImplementedError",
+    "if __name__ == .__main__.:",
+    "if TYPE_CHECKING:",
+]
+show_missing = true
+skip_covered = true
+precision = 2
+
+[tool.pytest-asyncio]
+asyncio_default_fixture_loop_scope = "function"
+auto_mode = true
+
+[tool.isort]
+profile = "black"
+multi_line_output = 3
+include_trailing_comma = true
+force_grid_wrap = 0
+use_parentheses = true
+ensure_newline_before_comments = true
+lines_after_imports = 2
+known_first_party = ["whatsapp_sync"]
+
+[tool.pydantic-mypy]
+init_forbid_extra = "warn"
+init_typed = true
+warn_required_dynamic_aliases = "warn"

@@ -1,0 +1,74 @@
+{{- if .Values.tests.enabled -}}
+apiVersion: v1
+kind: Pod
+metadata:
+  name: "{{ include "whatsapp-automation.fullname" . }}-test-connection"
+  namespace: {{ .Values.namespace.name | default .Release.Namespace }}
+  labels:
+    {{- include "whatsapp-automation.labels" . | nindent 4 }}
+    helm.sh/chart: {{ include "whatsapp-automation.chart" . }}
+  annotations:
+    "helm.sh/hook": test
+    "helm.sh/hook-delete-policy": before-hook-creation,hook-succeeded
+spec:
+  serviceAccountName: {{ include "whatsapp-automation.serviceAccountName" . }}
+  securityContext:
+    runAsNonRoot: true
+    runAsUser: 1000
+    runAsGroup: 1000
+    fsGroup: 1000
+  containers:
+    - name: test-connection
+      image: {{ include "whatsapp-automation.componentImage" (dict "Values" .Values.tests "global" .Values.global) }}
+      imagePullPolicy: {{ .Values.image.pullPolicy }}
+      command:
+        - /bin/sh
+        - -c
+        - |
+          set -e
+          echo "Testing API connectivity..."
+          curl -f -s -o /dev/null -w "%{http_code}" http://{{ include "whatsapp-automation.fullname" . }}-api:{{ .Values.api.service.port }}/health/ready
+          
+          echo "Testing Dashboard connectivity..."
+          {{- if .Values.dashboard.enabled }}
+          curl -f -s -o /dev/null -w "%{http_code}" http://{{ include "whatsapp-automation.fullname" . }}-dashboard:{{ .Values.dashboard.service.port }}/health/ready
+          {{- end }}
+          
+          echo "Testing PostgreSQL connectivity..."
+          {{- if .Values.postgresql.enabled }}
+          pg_isready -h {{ include "whatsapp-automation.fullname" . }}-postgresql -p {{ .Values.postgresql.primary.service.port }} -U {{ .Values.postgresql.auth.username }}
+          {{- else if .Values.postgresql.external.host }}
+          pg_isready -h {{ .Values.postgresql.external.host }} -p {{ .Values.postgresql.external.port }} -U {{ .Values.postgresql.external.username }}
+          {{- end }}
+          
+          echo "Testing Redis connectivity..."
+          {{- if .Values.redis.enabled }}
+          redis-cli -h {{ include "whatsapp-automation.fullname" . }}-redis-master -p {{ .Values.redis.master.service.port }} ping
+          {{- else if .Values.redis.external.host }}
+          redis-cli -h {{ .Values.redis.external.host }} -p {{ .Values.redis.external.port }} ping
+          {{- end }}
+          
+          echo "Testing MinIO connectivity..."
+          {{- if .Values.minio.enabled }}
+          curl -f -s -o /dev/null -w "%{http_code}" http://{{ include "whatsapp-automation.fullname" . }}-minio:9000/minio/health/live
+          {{- else if .Values.minio.external.endpoint }}
+          curl -f -s -o /dev/null -w "%{http_code}" {{ .Values.minio.external.endpoint }}/minio/health/live
+          {{- end }}
+          
+          echo "Testing MeiliSearch connectivity..."
+          {{- if .Values.meilisearch.enabled }}
+          curl -f -s -o /dev/null -w "%{http_code}" http://{{ include "whatsapp-automation.fullname" . }}-meilisearch:7700/health
+          {{- else if .Values.meilisearch.external.host }}
+          curl -f -s -o /dev/null -w "%{http_code}" {{ .Values.meilisearch.external.host }}:{{ .Values.meilisearch.external.port }}/health
+          {{- end }}
+          
+          echo "All connectivity tests passed!"
+      resources:
+        {{- toYaml .Values.tests.resources | nindent 8 }}
+      envFrom:
+        - configMapRef:
+            name: {{ include "whatsapp-automation.fullname" . }}-config
+        - secretRef:
+            name: {{ include "whatsapp-automation.fullname" . }}-secrets
+  restartPolicy: Never
+{{- end }}

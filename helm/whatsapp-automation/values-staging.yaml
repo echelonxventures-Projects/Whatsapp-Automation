@@ -1,0 +1,250 @@
+# WhatsApp Automation Platform - Staging Overrides
+# Usage: helm install -f values-staging.yaml ...
+
+global:
+  securityContext:
+    readOnlyRootFilesystem: true
+    capabilities:
+      drop:
+        - ALL
+  resources:
+    limits:
+      cpu: "1000m"
+      memory: "1Gi"
+    requests:
+      cpu: "200m"
+      memory: "256Mi"
+
+namespace:
+  labels:
+    environment: staging
+
+api:
+  replicaCount: 3
+  resources:
+    limits:
+      cpu: "2000m"
+      memory: "2Gi"
+    requests:
+      cpu: "500m"
+      memory: "512Mi"
+  autoscaling:
+    enabled: true
+    minReplicas: 3
+    maxReplicas: 10
+    targetCPUUtilizationPercentage: 70
+    targetMemoryUtilizationPercentage: 80
+  healthChecks:
+    liveness:
+      initialDelaySeconds: 30
+    readiness:
+      initialDelaySeconds: 10
+    startup:
+      failureThreshold: 30
+  ingress:
+    annotations:
+      cert-manager.io/cluster-issuer: letsencrypt-prod
+      nginx.ingress.kubernetes.io/rate-limit: "200"
+    hosts:
+      - host: api.staging.whatsapp-automation.com
+        paths:
+          - path: /
+            pathType: Prefix
+    tls:
+      - secretName: whatsapp-automation-api-staging-tls
+        hosts:
+          - api.staging.whatsapp-automation.com
+
+worker:
+  replicaCount: 5
+  resources:
+    limits:
+      cpu: "4000m"
+      memory: "4Gi"
+    requests:
+      cpu: "1000m"
+      memory: "1Gi"
+  autoscaling:
+    enabled: true
+    minReplicas: 5
+    maxReplicas: 20
+    targetCPUUtilizationPercentage: 60
+    targetMemoryUtilizationPercentage: 75
+
+scheduler:
+  replicaCount: 2
+  resources:
+    limits:
+      cpu: "1000m"
+      memory: "1Gi"
+    requests:
+      cpu: "250m"
+      memory: "256Mi"
+
+dashboard:
+  replicaCount: 2
+  resources:
+    limits:
+      cpu: "1000m"
+      memory: "1Gi"
+    requests:
+      cpu: "250m"
+      memory: "256Mi"
+  autoscaling:
+    enabled: true
+    minReplicas: 2
+    maxReplicas: 5
+  ingress:
+    annotations:
+      cert-manager.io/cluster-issuer: letsencrypt-prod
+    hosts:
+      - host: dashboard.staging.whatsapp-automation.com
+        paths:
+          - path: /
+            pathType: Prefix
+    tls:
+      - secretName: whatsapp-automation-dashboard-staging-tls
+        hosts:
+          - dashboard.staging.whatsapp-automation.com
+
+initContainers:
+  migration:
+    resources:
+      limits:
+        cpu: "500m"
+        memory: "512Mi"
+      requests:
+        cpu: "100m"
+        memory: "128Mi"
+  seed:
+    enabled: true
+    resources:
+      limits:
+        cpu: "250m"
+        memory: "256Mi"
+      requests:
+        cpu: "50m"
+        memory: "64Mi"
+
+postgresql:
+  primary:
+    resources:
+      limits:
+        cpu: "2000m"
+        memory: "4Gi"
+      requests:
+        cpu: "500m"
+        memory: "1Gi"
+    persistence:
+      size: 100Gi
+    replication:
+      enabled: true
+      replicas: 1
+
+redis:
+  architecture: replication
+  master:
+    resources:
+      limits:
+        cpu: "1000m"
+        memory: "2Gi"
+      requests:
+        cpu: "250m"
+        memory: "512Mi"
+    persistence:
+      size: 20Gi
+  replica:
+    replicaCount: 2
+    resources:
+      limits:
+        cpu: "500m"
+        memory: "1Gi"
+      requests:
+        cpu: "100m"
+        memory: "256Mi"
+
+minio:
+  mode: distributed
+  resources:
+    limits:
+      cpu: "2000m"
+      memory: "4Gi"
+    requests:
+      cpu: "500m"
+      memory: "1Gi"
+  persistence:
+    size: 200Gi
+  buckets:
+    - name: whatsapp-media
+      policy: private
+    - name: whatsapp-backups
+      policy: private
+    - name: whatsapp-templates
+      policy: public
+
+meilisearch:
+  resources:
+    limits:
+      cpu: "2000m"
+      memory: "4Gi"
+    requests:
+      cpu: "500m"
+      memory: "1Gi"
+  persistence:
+    size: 50Gi
+
+prometheus:
+  prometheus:
+    prometheusSpec:
+      retention: 30d
+      retentionSize: 20GiB
+      resources:
+        limits:
+          cpu: "4000m"
+          memory: "8Gi"
+        requests:
+          cpu: "1000m"
+          memory: "2Gi"
+      storageSpec:
+        volumeClaimTemplate:
+          spec:
+            resources:
+              requests:
+                storage: 100Gi
+
+grafana:
+  persistence:
+    size: 20Gi
+  resources:
+    limits:
+      cpu: "1000m"
+      memory: "2Gi"
+    requests:
+      cpu: "250m"
+      memory: "512Mi"
+
+loki:
+  loki:
+    persistence:
+      size: 50Gi
+    resources:
+      limits:
+        cpu: "2000m"
+        memory: "4Gi"
+      requests:
+        cpu: "500m"
+        memory: "1Gi"
+
+externalSecrets:
+  enabled: true
+  secretStoreRef:
+    name: staging-secret-store
+    kind: ClusterSecretStore
+
+backup:
+  enabled: true
+  schedule: "0 3 * * *"
+  retention:
+    daily: 14
+    weekly: 8
+    monthly: 12

@@ -1,0 +1,56 @@
+# Grafana Datasources Configuration
+
+apiVersion: 1
+
+datasources:
+  - name: Prometheus
+    type: prometheus
+    access: proxy
+    url: http://prometheus:9090
+    isDefault: true
+    editable: false
+    jsonData:
+      timeInterval: "15s"
+      queryTimeout: "60s"
+      httpMethod: "POST"
+
+  - name: Loki
+    type: loki
+    access: proxy
+    url: http://loki:3100
+    editable: false
+    jsonData:
+      maxLines: 1000
+      derivedFields:
+        - name: "traceID"
+          matcherRegex: "trace[=:]([a-f0-9]+)"
+          url: "http://jaeger:16686/trace/$${__value.raw}"
+          datasourceUid: "jaeger"
+
+  - name: Jaeger
+    type: jaeger
+    access: proxy
+    url: http://jaeger:16686
+    editable: false
+    jsonData:
+      tracesToLogs:
+        datasourceUid: "loki"
+        tags: ["trace_id", "span_id"]
+        spanStartTimeShift: "1h"
+        spanEndTimeShift: "-1h"
+      nodeGraph:
+        enabled: true
+
+  - name: PostgreSQL
+    type: postgres
+    access: proxy
+    url: postgres:5432
+    database: whatsapp_sync
+    user: whatsapp
+    secureJsonData:
+      password: whatsapp
+    jsonData:
+      sslmode: "disable"
+      maxOpenConns: 10
+      maxIdleConns: 2
+      connMaxLifetime: 14400

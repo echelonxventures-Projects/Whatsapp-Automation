@@ -1,0 +1,65 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "whatsapp-automation.fullname" . }}-config
+  namespace: {{ .Values.namespace.name | default .Release.Namespace }}
+  labels:
+    {{- include "whatsapp-automation.labels" . | nindent 4 }}
+data:
+  ENVIRONMENT: {{ .Values.global.environment | default .Release.Namespace }}
+  LOG_LEVEL: {{ .Values.global.logLevel | default "info" }}
+  METRICS_ENABLED: {{ .Values.global.metricsEnabled | default "true" | quote }}
+  TRACING_ENABLED: {{ .Values.global.tracingEnabled | default "true" | quote }}
+  API_HOST: "0.0.0.0"
+  API_PORT: "8000"
+  WORKER_CONCURRENCY: {{ .Values.global.workerConcurrency | default "5" | quote }}
+  SCHEDULER_ENABLED: {{ .Values.scheduler.enabled | default "true" | quote }}
+  DATABASE_POOL_SIZE: {{ .Values.global.databasePoolSize | default "20" | quote }}
+  REDIS_POOL_SIZE: {{ .Values.global.redisPoolSize | default "10" | quote }}
+  {{- if .Values.postgresql.enabled }}
+  DATABASE_HOST: {{ include "whatsapp-automation.fullname" . }}-postgresql
+  DATABASE_PORT: {{ .Values.postgresql.primary.service.port | default "5432" | quote }}
+  DATABASE_NAME: {{ .Values.postgresql.auth.database }}
+  DATABASE_USER: {{ .Values.postgresql.auth.username }}
+  {{- else if .Values.postgresql.external.host }}
+  DATABASE_HOST: {{ .Values.postgresql.external.host }}
+  DATABASE_PORT: {{ .Values.postgresql.external.port | default "5432" | quote }}
+  DATABASE_NAME: {{ .Values.postgresql.external.database }}
+  DATABASE_USER: {{ .Values.postgresql.external.username }}
+  DATABASE_SSL_MODE: {{ .Values.postgresql.external.sslMode | default "require" }}
+  {{- end }}
+  {{- if .Values.redis.enabled }}
+  REDIS_HOST: {{ include "whatsapp-automation.fullname" . }}-redis-master
+  REDIS_PORT: {{ .Values.redis.master.service.port | default "6379" | quote }}
+  REDIS_DB: {{ .Values.redis.auth.database | default "0" | quote }}
+  {{- else if .Values.redis.external.host }}
+  REDIS_HOST: {{ .Values.redis.external.host }}
+  REDIS_PORT: {{ .Values.redis.external.port | default "6379" | quote }}
+  REDIS_DB: {{ .Values.redis.external.database | default "0" | quote }}
+  REDIS_TLS: {{ .Values.redis.external.tls | default "false" | quote }}
+  {{- end }}
+  {{- if .Values.minio.enabled }}
+  MINIO_ENDPOINT: {{ include "whatsapp-automation.fullname" . }}-minio:9000
+  MINIO_USE_SSL: "false"
+  MINIO_BUCKET_MEDIA: whatsapp-media
+  MINIO_BUCKET_BACKUPS: whatsapp-backups
+  MINIO_BUCKET_TEMPLATES: whatsapp-templates
+  {{- else if .Values.minio.external.endpoint }}
+  MINIO_ENDPOINT: {{ .Values.minio.external.endpoint }}
+  MINIO_USE_SSL: "true"
+  MINIO_BUCKET_MEDIA: {{ .Values.minio.external.bucket }}
+  MINIO_BUCKET_BACKUPS: {{ .Values.minio.external.bucket }}
+  MINIO_BUCKET_TEMPLATES: {{ .Values.minio.external.bucket }}
+  MINIO_REGION: {{ .Values.minio.external.region | default "us-east-1" }}
+  {{- end }}
+  {{- if .Values.meilisearch.enabled }}
+  MEILISEARCH_HOST: {{ include "whatsapp-automation.fullname" . }}-meilisearch:7700
+  {{- else if .Values.meilisearch.external.host }}
+  MEILISEARCH_HOST: {{ .Values.meilisearch.external.host }}:{{ .Values.meilisearch.external.port | default "443" }}
+  {{- end }}
+  {{- if .Values.dashboard.enabled }}
+  NEXT_PUBLIC_API_URL: {{ .Values.dashboard.ingress.hosts[0].host | default (printf "http://%s-api:%d" (include "whatsapp-automation.fullname" .) .Values.api.service.port) }}
+  {{- end }}
+  {{- range $key, $value := .Values.global.extraConfig }}
+  {{ $key }}: {{ $value | quote }}
+  {{- end }}

@@ -1,0 +1,24 @@
+{{- if and .Values.dashboard.enabled .Values.dashboard.ingress.enabled -}}
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: {{ include "whatsapp-automation.fullname" . }}-dashboard
+  namespace: {{ .Values.namespace.name | default .Release.Namespace }}
+  labels:
+    {{- include "whatsapp-automation.componentLabels" "dashboard" . | nindent 4 }}
+  annotations:
+    {{- if .Values.dashboard.ingress.annotations }}
+    {{- toYaml .Values.dashboard.ingress.annotations | nindent 4 }}
+    {{- end }}
+    {{- if .Values.global.ingressAnnotations }}
+    {{- toYaml .Values.global.ingressAnnotations | nindent 4 }}
+    {{- end }}
+spec:
+  ingressClassName: {{ .Values.dashboard.ingress.className }}
+  {{- if .Values.dashboard.ingress.tls }}
+  tls:
+    {{- toYaml .Values.dashboard.ingress.tls | nindent 4 }}
+  {{- end }}
+  rules:
+    {{- toYaml .Values.dashboard.ingress.hosts | nindent 4 }}
+{{- end }}

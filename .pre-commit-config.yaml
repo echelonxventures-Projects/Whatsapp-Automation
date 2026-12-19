@@ -1,0 +1,103 @@
+# Pre-commit hooks for WhatsApp Automation Platform
+# Install: pre-commit install
+# Run: pre-commit run --all-files
+
+repos:
+  # General file checks
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v4.6.0
+    hooks:
+      - id: trailing-whitespace
+      - id: end-of-file-fixer
+      - id: check-yaml
+      - id: check-toml
+      - id: check-json
+      - id: check-merge-conflict
+      - id: check-added-large-files
+        args: ['--maxkb=500']
+      - id: check-case-conflict
+      - id: check-docstring-first
+      - id: debug-logger
+      - id: detect-private-key
+      - id: detect-aws-credentials
+      - id: detect-gcp-credentials
+      - id: detect-github-actions-secrets
+      - id: detect-azure-credentials
+      - id: fix-byte-order-marker
+      - id: mixed-line-ending
+        args: ['--fix=lf']
+
+  # Python formatting & linting with Ruff
+  - repo: https://github.com/astral-sh/ruff-pre-commit
+    rev: v0.3.0
+    hooks:
+      - id: ruff
+        args: [--fix, --exit-non-zero-on-fix]
+        types_or: [python, pyi]
+      - id: ruff-format
+        types_or: [python, pyi]
+
+  # Type checking with MyPy
+  - repo: https://github.com/pre-commit/mirrors-mypy
+    rev: v1.8.0
+    hooks:
+      - id: mypy
+        additional_dependencies: [
+          "pydantic>=2.6",
+          "sqlalchemy>=2.0",
+          "fastapi>=0.109",
+          "types-python-dateutil>=2.8",
+          "types-pytz>=2024.1",
+        ]
+        args: [--strict, --show-error-codes, --pretty]
+        types: [python]
+        exclude: ^tests/
+
+  # Conventional commits
+  - repo: https://github.com/commitizen-tools/commitizen
+    rev: v3.13.0
+    hooks:
+      - id: commitizen
+        stages: [commit-msg]
+        args: [--config, pyproject.toml]
+
+  # Secret detection
+  - repo: https://github.com/gitleaks/gitleaks
+    rev: v8.18.1
+    hooks:
+      - id: gitleaks
+
+  # Shell script linting
+  - repo: https://github.com/shellcheck-py/shellcheck-py
+    rev: v0.9.0.6
+    hooks:
+      - id: shellcheck
+        args: [-x]
+        types: [shell]
+
+  # Dockerfile linting
+  - repo: https://github.com/hadolint/hadolint
+    rev: v2.12.0
+    hooks:
+      - id: hadolint
+        types: [dockerfile]
+
+  # Markdown linting
+  - repo: https://github.com/igorshubovych/markdownlint-cli
+    rev: v0.41.0
+    hooks:
+      - id: markdownlint
+        args: [--config, .markdownlint.json]
+        types: [markdown]
+
+  # YAML formatting
+  - repo: https://github.com/pre-commit/mirrors-yapf
+    rev: v0.40.2
+    hooks:
+      - id: yapf
+        types: [yaml]
+
+ci:
+  autofix_commit_msg: "chore: pre-commit auto-fixes"
+  autoupdate_schedule: monthly
+  skip: [commitizen]  # Skip commitizen in CI (runs locally)

@@ -1,0 +1,221 @@
+{{- if .Values.monitoring.prometheusRule.enabled -}}
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: {{ include "whatsapp-automation.fullname" . }}-rules
+  namespace: {{ .Values.namespace.name | default .Release.Namespace }}
+  labels:
+    {{- include "whatsapp-automation.labels" . | nindent 4 }}
+    {{- range $key, $value := .Values.monitoring.prometheusRule.additionalLabels }}
+    {{ $key }}: {{ $value | quote }}
+    {{- end }}
+spec:
+  groups:
+    - name: whatsapp-automation-api
+      interval: 30s
+      rules:
+        - alert: WhatsAppAutomationAPIDown
+          expr: up{job="{{ include "whatsapp-automation.fullname" . }}-api"} == 0
+          for: 1m
+          labels:
+            severity: critical
+          annotations:
+            summary: "WhatsApp Automation API is down"
+            description: "API pod {{ $labels.pod }} has been down for more than 1 minute"
+
+        - alert: WhatsAppAutomationAPIHighErrorRate
+          expr: |
+            sum(rate(http_requests_total{job="{{ include "whatsapp-automation.fullname" . }}-api",code=~"5.."}[5m]))
+            /
+            sum(rate(http_requests_total{job="{{ include "whatsapp-automation.fullname" . }}-api"}[5m])) > 0.05
+          for: 5m
+          labels:
+            severity: critical
+          annotations:
+            summary: "High API error rate"
+            description: "API error rate is {{ $value | humanizePercentage }} for the last 5 minutes"
+
+        - alert: WhatsAppAutomationAPIHighLatency
+          expr: |
+            histogram_quantile(0.95, sum(rate(http_request_duration_seconds_bucket{job="{{ include "whatsapp-automation.fullname" . }}-api"}[5m])) by (le)) > 2
+          for: 5m
+          labels:
+            severity: warning
+          annotations:
+            summary: "High API latency"
+            description: "API P95 latency is {{ $value }}s for the last 5 minutes"
+
+        - alert: WhatsAppAutomationAPIHighMemoryUsage
+          expr: |
+            (container_memory_usage_bytes{pod=~"{{ include "whatsapp-automation.fullname" . }}-api-.*"} / container_spec_memory_limit_bytes{pod=~"{{ include "whatsapp-automation.fullname" . }}-api-.*"}) > 0.85
+          for: 10m
+          labels:
+            severity: warning
+          annotations:
+            summary: "High API memory usage"
+            description: "API memory usage is {{ $value | humanizePercentage }} of limit"
+
+        - alert: WhatsAppAutomationAPIHighCPUUsage
+          expr: |
+            (sum(rate(container_cpu_usage_seconds_total{pod=~"{{ include "whatsapp-automation.fullname" . }}-api-.*"}[5m])) / sum(container_spec_cpu_quota{pod=~"{{ include "whatsapp-automation.fullname" . }}-api-.*"}/container_spec_cpu_period{pod=~"{{ include "whatsapp-automation.fullname" . }}-api-.*"})) > 0.85
+          for: 10m
+          labels:
+            severity: warning
+          annotations:
+            summary: "High API CPU usage"
+            description: "API CPU usage is {{ $value | humanizePercentage }} of limit"
+
+    - name: whatsapp-automation-worker
+      interval: 30s
+      rules:
+        - alert: WhatsAppAutomationWorkerDown
+          expr: up{job="{{ include "whatsapp-automation.fullname" . }}-worker"} == 0
+          for: 1m
+          labels:
+            severity: critical
+          annotations:
+            summary: "WhatsApp Automation Worker is down"
+            description: "Worker pod {{ $labels.pod }} has been down for more than 1 minute"
+
+        - alert: WhatsAppAutomationWorkerQueueBacklog
+          expr: |
+            sum(queue_jobs_waiting{job="{{ include "whatsapp-automation.fullname" . }}-worker"}) > 1000
+          for: 10m
+          labels:
+            severity: warning
+          annotations:
+            summary: "Worker queue backlog"
+            description: "Worker queue has {{ $value }} jobs waiting for more than 10 minutes"
+
+        - alert: WhatsAppAutomationWorkerHighMemoryUsage
+          expr: |
+            (container_memory_usage_bytes{pod=~"{{ include "whatsapp-automation.fullname" . }}-worker-.*"} / container_spec_memory_limit_bytes{pod=~"{{ include "whatsapp-automation.fullname" . }}-worker-.*"}) > 0.85
+          for: 10m
+          labels:
+            severity: warning
+          annotations:
+            summary: "High Worker memory usage"
+            description: "Worker memory usage is {{ $value | humanizePercentage }} of limit"
+
+    - name: whatsapp-automation-scheduler
+      interval: 60s
+      rules:
+        - alert: WhatsAppAutomationSchedulerDown
+          expr: up{job="{{ include "whatsapp-automation.fullname" . }}-scheduler"} == 0
+          for: 1m
+          labels:
+            severity: critical
+          annotations:
+            summary: "WhatsApp Automation Scheduler is down"
+            description: "Scheduler pod {{ $labels.pod }} has been down for more than 1 minute"
+
+        - alert: WhatsAppAutomationSchedulerMissedJobs
+          expr: |
+            increase(scheduler_jobs_missed_total{job="{{ include "whatsapp-automation.fullname" . }}-scheduler"}[1h]) > 0
+          for: 5m
+          labels:
+            severity: warning
+          annotations:
+            summary: "Scheduler missed jobs"
+            description: "Scheduler missed {{ $value }} jobs in the last hour"
+
+    - name: whatsapp-automation-dashboard
+      interval: 30s
+      rules:
+        - alert: WhatsAppAutomationDashboardDown
+          expr: up{job="{{ include "whatsapp-automation.fullname" . }}-dashboard"} == 0
+          for: 1m
+          labels:
+            severity: critical
+          annotations:
+            summary: "WhatsApp Automation Dashboard is down"
+            description: "Dashboard pod {{ $labels.pod }} has been down for more than 1 minute"
+
+    - name: whatsapp-automation-database
+      interval: 60s
+      rules:
+        - alert: WhatsAppAutomationPostgreSQLDown
+          expr: pg_up{job="{{ include "whatsapp-automation.fullname" . }}-postgresql"} == 0
+          for: 1m
+          labels:
+            severity: critical
+          annotations:
+            summary: "PostgreSQL is down"
+            description: "PostgreSQL has been down for more than 1 minute"
+
+        - alert: WhatsAppAutomationPostgreSQLHighConnections
+          expr: |
+            (pg_stat_database_numbackends / pg_settings_max_connections) > 0.8
+          for: 5m
+          labels:
+            severity: warning
+          annotations:
+            summary: "PostgreSQL high connections"
+            description: "PostgreSQL connection usage is {{ $value | humanizePercentage }}"
+
+        - alert: WhatsAppAutomationPostgreSQLReplicationLag
+          expr: |
+            pg_replication_lag_seconds > 30
+          for: 5m
+          labels:
+            severity: warning
+          annotations:
+            summary: "PostgreSQL replication lag"
+            description: "PostgreSQL replication lag is {{ $value }} seconds"
+
+    - name: whatsapp-automation-redis
+      interval: 60s
+      rules:
+        - alert: WhatsAppAutomationRedisDown
+          expr: redis_up{job="{{ include "whatsapp-automation.fullname" . }}-redis"} == 0
+          for: 1m
+          labels:
+            severity: critical
+          annotations:
+            summary: "Redis is down"
+            description: "Redis has been down for more than 1 minute"
+
+        - alert: WhatsAppAutomationRedisHighMemoryUsage
+          expr: |
+            (redis_memory_used_bytes / redis_memory_max_bytes) > 0.85
+          for: 10m
+          labels:
+            severity: warning
+          annotations:
+            summary: "Redis high memory usage"
+            description: "Redis memory usage is {{ $value | humanizePercentage }}"
+
+    - name: whatsapp-automation-storage
+      interval: 60s
+      rules:
+        - alert: WhatsAppAutomationMinIODown
+          expr: minio_up{job="{{ include "whatsapp-automation.fullname" . }}-minio"} == 0
+          for: 1m
+          labels:
+            severity: critical
+          annotations:
+            summary: "MinIO is down"
+            description: "MinIO has been down for more than 1 minute"
+
+        - alert: WhatsAppAutomationMinIODiskUsage
+          expr: |
+            (minio_cluster_usage_total_bytes / minio_cluster_capacity_total_bytes) > 0.85
+          for: 10m
+          labels:
+            severity: warning
+          annotations:
+            summary: "MinIO high disk usage"
+            description: "MinIO disk usage is {{ $value | humanizePercentage }}"
+
+    - name: whatsapp-automation-search
+      interval: 60s
+      rules:
+        - alert: WhatsAppAutomationMeiliSearchDown
+          expr: meilisearch_up{job="{{ include "whatsapp-automation.fullname" . }}-meilisearch"} == 0
+          for: 1m
+          labels:
+            severity: critical
+          annotations:
+            summary: "MeiliSearch is down"
+            description: "MeiliSearch has been down for more than 1 minute"
+{{- end }}

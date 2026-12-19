@@ -1,0 +1,65 @@
+apiVersion: v2
+name: whatsapp-automation
+description: WhatsApp Automation Platform - A comprehensive platform for WhatsApp Business API automation
+type: application
+version: 1.0.0
+appVersion: "1.0.0"
+home: https://github.com/whatsapp-automation/platform
+sources:
+  - https://github.com/whatsapp-automation/platform
+maintainers:
+  - name: Platform Team
+    email: platform@whatsapp-automation.com
+keywords:
+  - whatsapp
+  - automation
+  - messaging
+  - business-api
+  - kubernetes
+icon: https://raw.githubusercontent.com/whatsapp-automation/platform/main/docs/logo.png
+annotations:
+  category: Communication
+  license: MIT
+dependencies:
+  - name: postgresql
+    version: "12.x.x"
+    repository: "https://charts.bitnami.com/bitnami"
+    condition: postgresql.enabled
+    tags:
+      - database
+  - name: redis
+    version: "18.x.x"
+    repository: "https://charts.bitnami.com/bitnami"
+    condition: redis.enabled
+    tags:
+      - cache
+  - name: minio
+    version: "12.x.x"
+    repository: "https://charts.bitnami.com/bitnami"
+    condition: minio.enabled
+    tags:
+      - storage
+  - name: meilisearch
+    version: "1.x.x"
+    repository: "https://charts.meilisearch.com"
+    condition: meilisearch.enabled
+    tags:
+      - search
+  - name: prometheus
+    version: "15.x.x"
+    repository: "https://prometheus-community.github.io/helm-charts"
+    condition: prometheus.enabled
+    tags:
+      - monitoring
+  - name: grafana
+    version: "6.x.x"
+    repository: "https://grafana.github.io/helm-charts"
+    condition: grafana.enabled
+    tags:
+      - monitoring
+  - name: loki
+    version: "5.x.x"
+    repository: "https://grafana.github.io/helm-charts"
+    condition: loki.enabled
+    tags:
+      - logging

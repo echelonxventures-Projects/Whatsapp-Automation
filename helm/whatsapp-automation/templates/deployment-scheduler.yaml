@@ -1,0 +1,137 @@
+{{- if .Values.scheduler.enabled -}}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "whatsapp-automation.fullname" . }}-scheduler
+  namespace: {{ .Values.namespace.name | default .Release.Namespace }}
+  labels:
+    {{- include "whatsapp-automation.componentLabels" "scheduler" . | nindent 4 }}
+  annotations:
+    {{- if .Values.scheduler.annotations }}
+    {{- toYaml .Values.scheduler.annotations | nindent 4 }}
+    {{- end }}
+spec:
+  replicas: {{ .Values.scheduler.replicaCount }}
+  selector:
+    matchLabels:
+      {{- include "whatsapp-automation.componentSelectorLabels" "scheduler" . | nindent 6 }}
+  strategy:
+    type: Recreate
+  template:
+    metadata:
+      labels:
+        {{- include "whatsapp-automation.componentLabels" "scheduler" . | nindent 8 }}
+      annotations:
+        {{- if .Values.scheduler.podAnnotations }}
+        {{- toYaml .Values.scheduler.podAnnotations | nindent 8 }}
+        {{- end }}
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "8002"
+        prometheus.io/path: "/metrics"
+        checksum/config: {{ include (print $.Template.BasePath "/configmap.yaml") . | sha256sum }}
+        checksum/secret: {{ include (print $.Template.BasePath "/secret.yaml") . | sha256sum }}
+    spec:
+      serviceAccountName: {{ include "whatsapp-automation.serviceAccountName" . }}
+      securityContext:
+        {{- include "whatsapp-automation.mergeSecurityContext" (dict "Values" .Values.scheduler "global" .Values.global) | nindent 8 }}
+      {{- if .Values.image.pullSecrets }}
+      imagePullSecrets:
+        {{- range .Values.image.pullSecrets }}
+        - name: {{ .name }}
+        {{- end }}
+      {{- end }}
+      containers:
+        - name: scheduler
+          image: {{ include "whatsapp-automation.componentImage" (dict "Values" .Values.scheduler "global" .Values.global) }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          {{- if .Values.scheduler.command }}
+          command: {{ toJson .Values.scheduler.command }}
+          {{- end }}
+          {{- if .Values.scheduler.args }}
+          args: {{ toJson .Values.scheduler.args }}
+          {{- end }}
+          ports:
+            - name: http
+              containerPort: 8002
+              protocol: TCP
+            - name: metrics
+              containerPort: 9090
+              protocol: TCP
+          env:
+            {{- include "whatsapp-automation.mergeEnv" (dict "Values" .Values.scheduler "global" .Values.global) | nindent 12 }}
+          envFrom:
+            {{- include "whatsapp-automation.mergeEnvFrom" (dict "Values" .Values.scheduler "global" .Values.global) | nindent 12 }}
+            - configMapRef:
+                name: {{ include "whatsapp-automation.fullname" . }}-config
+            - secretRef:
+                name: {{ include "whatsapp-automation.fullname" . }}-secrets
+          resources:
+            {{- include "whatsapp-automation.mergeResources" (dict "Values" .Values.scheduler "global" .Values.global) | nindent 12 }}
+          {{- if .Values.scheduler.healthChecks.liveness.enabled }}
+          livenessProbe:
+            httpGet:
+              path: /health/live
+              port: http
+            initialDelaySeconds: {{ .Values.scheduler.healthChecks.liveness.initialDelaySeconds }}
+            periodSeconds: {{ .Values.scheduler.healthChecks.liveness.periodSeconds }}
+            timeoutSeconds: {{ .Values.scheduler.healthChecks.liveness.timeoutSeconds }}
+            failureThreshold: {{ .Values.scheduler.healthChecks.liveness.failureThreshold }}
+          {{- end }}
+          {{- if .Values.scheduler.healthChecks.readiness.enabled }}
+          readinessProbe:
+            httpGet:
+              path: /health/ready
+              port: http
+            initialDelaySeconds: {{ .Values.scheduler.healthChecks.readiness.initialDelaySeconds }}
+            periodSeconds: {{ .Values.scheduler.healthChecks.readiness.periodSeconds }}
+            timeoutSeconds: {{ .Values.scheduler.healthChecks.readiness.timeoutSeconds }}
+            failureThreshold: {{ .Values.scheduler.healthChecks.readiness.failureThreshold }}
+          {{- end }}
+          {{- if .Values.scheduler.healthChecks.startup.enabled }}
+          startupProbe:
+            httpGet:
+              path: /health/startup
+              port: http
+            initialDelaySeconds: {{ .Values.scheduler.healthChecks.startup.initialDelaySeconds }}
+            periodSeconds: {{ .Values.scheduler.healthChecks.startup.periodSeconds }}
+            timeoutSeconds: {{ .Values.scheduler.healthChecks.startup.timeoutSeconds }}
+            failureThreshold: {{ .Values.scheduler.healthChecks.startup.failureThreshold }}
+          {{- end }}
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+            - name: cache
+              mountPath: /.cache
+      volumes:
+        - name: tmp
+          emptyDir:
+            sizeLimit: 50Mi
+        - name: cache
+          emptyDir:
+            sizeLimit: 25Mi
+      {{- if .Values.scheduler.nodeSelector }}
+      nodeSelector:
+        {{- toYaml .Values.scheduler.nodeSelector | nindent 8 }}
+      {{- end }}
+      {{- if .Values.scheduler.affinity }}
+      affinity:
+        {{- toYaml .Values.scheduler.affinity | nindent 8 }}
+      {{- else }}
+      affinity:
+        podAntiAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+            - weight: 100
+              podAffinityTerm:
+                labelSelector:
+                  matchExpressions:
+                    - key: app.kubernetes.io/name
+                      operator: In
+                      values:
+                        - {{ include "whatsapp-automation.name" . }}-scheduler
+                topologyKey: kubernetes.io/hostname
+      {{- end }}
+      {{- if .Values.scheduler.tolerations }}
+      tolerations:
+        {{- toYaml .Values.scheduler.tolerations | nindent 8 }}
+      {{- end }}
+{{- end }}

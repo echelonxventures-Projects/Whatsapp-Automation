@@ -1,0 +1,40 @@
+# Promtail Configuration for Log Shipping
+
+server:
+  http_listen_port: 9080
+  grpc_listen_port: 0
+
+positions:
+  filename: /tmp/positions.yaml
+
+clients:
+  - url: http://loki:3100/loki/api/v1/push
+
+scrape_configs:
+  - job_name: application
+    static_configs:
+      - targets:
+          - localhost
+        labels:
+          job: whatsapp-automation
+          environment: development
+          service: app
+          __path__: /app/logs/*.log
+
+  - job_name: docker
+    static_configs:
+      - targets:
+          - localhost
+        labels:
+          job: docker-logs
+          environment: development
+          __path__: /var/log/containers/*.log
+
+  - job_name: system
+    static_configs:
+      - targets:
+          - localhost
+        labels:
+          job: system-logs
+          environment: development
+          __path__: /var/log/*.log

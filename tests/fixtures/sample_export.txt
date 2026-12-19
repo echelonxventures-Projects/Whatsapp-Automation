@@ -1,0 +1,41 @@
+[12/25/2023, 10:30:00 AM] John Doe: Hello everyone! Welcome to the group.
+[12/25/2023, 10:31:15 AM] Jane Smith: Hi John! Thanks for adding me.
+[12/25/2023, 10:32:00 AM] John Doe: No problem! How are you doing?
+[12/25/2023, 10:33:45 AM] System: Jane Smith added Alice Johnson
+[12/25/2023, 10:35:00 AM] Alice Johnson: Hello everyone! 👋
+[12/25/2023, 10:36:30 AM] John Doe: <attached: family_photo.jpg>
+[12/25/2023, 10:37:00 AM] Jane Smith: Nice photo! Where was this taken?
+[12/25/2023, 10:38:15 AM] John Doe: This message was deleted
+[12/25/2023, 10:39:00 AM] Alice Johnson: reacted "👍" to your message
+[12/25/2023, 10:40:00 AM] Jane Smith: <This message was edited>
+[12/25/2023, 10:41:00 AM] John Doe: Check this location: https://maps.google.com/?q=Central+Park,+NYC
+[12/25/2023, 10:42:00 AM] System: You changed the group description
+[12/25/2023, 10:43:00 AM] Alice Johnson: Contact card: John Doe
+[12/25/2023, 10:44:00 AM] Jane Smith: POLL: What should we do this weekend? Options: Movie, Dinner, Hiking
+[12/25/2023, 10:45:00 AM] John Doe: <attached: video.mp4>
+[12/25/2023, 10:46:00 AM] Jane Smith: Great video!
+[12/25/2023, 10:47:00 AM] Alice Johnson: <attached: voice_message.opus>
+[12/25/2023, 10:48:00 AM] John Doe: reacted "❤️" to "Great video!" message
+[12/25/2023, 10:49:00 AM] Jane Smith: <attached: document.pdf>
+[12/25/2023, 10:50:00 AM] System: Messages to this group are now secured with end-to-end encryption
+[12/25/2023, 10:51:00 AM] Alice Johnson: This is a longer message
+that spans multiple lines
+and has several paragraphs.
+
+It can include various special characters:
+- Bullet points
+- Numbers: 1, 2, 3
+- Symbols: @#$%^&*()
+- Emojis: 😀🎉🚀🌟
+- Unicode: 你好世界 🌍
+[12/25/2023, 10:52:00 AM] Jane Smith: Another multiline message
+with just two lines
+[12/26/2023, 09:00:00 AM] John Doe: Good morning!
+[12/26/2023, 09:01:00 AM] Jane Smith: Morning! ☕
+[12/26/2023, 09:02:00 AM] System: John Doe changed the group icon
+[12/26/2023, 09:03:00 AM] Alice Johnson: Nice icon!
+[12/26/2023, 09:04:00 AM] John Doe: <attached: new_icon.png>
+[12/26/2023, 09:05:00 AM] Jane Smith: reacted "😂" to your message
+[12/26/2023, 09:06:00 AM] Alice Johnson: This message was deleted
+[12/26/2023, 09:07:00 AM] John Doe: <This message was edited>
+[12/26/2023, 09:08:00 AM] Jane Smith: reacted "👍" to "Nice icon!" message

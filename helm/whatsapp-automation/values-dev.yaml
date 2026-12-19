@@ -1,0 +1,201 @@
+# WhatsApp Automation Platform - Development Overrides
+# Usage: helm install -f values-dev.yaml ...
+
+global:
+  securityContext:
+    readOnlyRootFilesystem: false
+    capabilities:
+      drop: []
+  resources:
+    limits:
+      cpu: "500m"
+      memory: "512Mi"
+    requests:
+      cpu: "50m"
+      memory: "64Mi"
+
+namespace:
+  labels:
+    environment: development
+
+api:
+  replicaCount: 1
+  resources:
+    limits:
+      cpu: "500m"
+      memory: "512Mi"
+    requests:
+      cpu: "100m"
+      memory: "128Mi"
+  autoscaling:
+    enabled: false
+  healthChecks:
+    liveness:
+      initialDelaySeconds: 60
+    readiness:
+      initialDelaySeconds: 30
+    startup:
+      failureThreshold: 60
+  ingress:
+    annotations:
+      cert-manager.io/cluster-issuer: letsencrypt-staging
+    hosts:
+      - host: api.dev.whatsapp-automation.local
+        paths:
+          - path: /
+            pathType: Prefix
+    tls:
+      - secretName: whatsapp-automation-api-dev-tls
+        hosts:
+          - api.dev.whatsapp-automation.local
+
+worker:
+  replicaCount: 1
+  resources:
+    limits:
+      cpu: "1000m"
+      memory: "1Gi"
+    requests:
+      cpu: "250m"
+      memory: "256Mi"
+  autoscaling:
+    enabled: false
+
+scheduler:
+  replicaCount: 1
+  resources:
+    limits:
+      cpu: "250m"
+      memory: "256Mi"
+    requests:
+      cpu: "50m"
+      memory: "64Mi"
+
+dashboard:
+  replicaCount: 1
+  resources:
+    limits:
+      cpu: "250m"
+      memory: "256Mi"
+    requests:
+      cpu: "50m"
+      memory: "64Mi"
+  ingress:
+    annotations:
+      cert-manager.io/cluster-issuer: letsencrypt-staging
+    hosts:
+      - host: dashboard.dev.whatsapp-automation.local
+        paths:
+          - path: /
+            pathType: Prefix
+    tls:
+      - secretName: whatsapp-automation-dashboard-dev-tls
+        hosts:
+          - dashboard.dev.whatsapp-automation.local
+
+initContainers:
+  migration:
+    resources:
+      limits:
+        cpu: "250m"
+        memory: "256Mi"
+      requests:
+        cpu: "50m"
+        memory: "64Mi"
+
+postgresql:
+  primary:
+    resources:
+      limits:
+        cpu: "500m"
+        memory: "1Gi"
+      requests:
+        cpu: "100m"
+        memory: "256Mi"
+    persistence:
+      size: 10Gi
+
+redis:
+  master:
+    resources:
+      limits:
+        cpu: "250m"
+        memory: "512Mi"
+      requests:
+        cpu: "50m"
+        memory: "128Mi"
+    persistence:
+      size: 5Gi
+
+minio:
+  resources:
+    limits:
+      cpu: "500m"
+      memory: "1Gi"
+    requests:
+      cpu: "100m"
+      memory: "256Mi"
+  persistence:
+    size: 20Gi
+
+meilisearch:
+  resources:
+    limits:
+      cpu: "500m"
+      memory: "1Gi"
+    requests:
+      cpu: "100m"
+      memory: "256Mi"
+  persistence:
+    size: 5Gi
+
+prometheus:
+  prometheus:
+    prometheusSpec:
+      retention: 7d
+      retentionSize: 5GiB
+      resources:
+        limits:
+          cpu: "1000m"
+          memory: "2Gi"
+        requests:
+          cpu: "250m"
+          memory: "512Mi"
+      storageSpec:
+        volumeClaimTemplate:
+          spec:
+            resources:
+              requests:
+                storage: 20Gi
+
+grafana:
+  persistence:
+    size: 5Gi
+  resources:
+    limits:
+      cpu: "250m"
+      memory: "512Mi"
+    requests:
+      cpu: "50m"
+      memory: "128Mi"
+
+loki:
+  loki:
+    persistence:
+      size: 10Gi
+    resources:
+      limits:
+        cpu: "500m"
+        memory: "1Gi"
+      requests:
+        cpu: "100m"
+        memory: "256Mi"
+
+externalSecrets:
+  enabled: false
+
+backup:
+  enabled: false
+
+tests:
+  enabled: true

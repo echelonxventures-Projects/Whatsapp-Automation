@@ -1,0 +1,700 @@
+# WhatsApp Automation Platform - Default values (Development)
+# Copy this file to create environment-specific values
+
+global:
+  # Global image settings
+  imageRegistry: ""
+  imagePullSecrets: []
+  # Default security context for all pods
+  securityContext:
+    runAsNonRoot: true
+    runAsUser: 1000
+    runAsGroup: 1000
+    fsGroup: 1000
+    readOnlyRootFilesystem: true
+    capabilities:
+      drop:
+        - ALL
+  # Default resource limits
+  resources:
+    limits:
+      cpu: "500m"
+      memory: "512Mi"
+    requests:
+      cpu: "100m"
+      memory: "128Mi"
+  # Default labels
+  labels:
+    app.kubernetes.io/managed-by: Helm
+  # Default annotations
+  annotations: {}
+  # Pod security context
+  podSecurityContext:
+    runAsNonRoot: true
+    runAsUser: 1000
+    runAsGroup: 1000
+    fsGroup: 1000
+    seccompProfile:
+      type: RuntimeDefault
+
+# Namespace configuration
+namespace:
+  create: true
+  name: whatsapp-automation
+  labels:
+    name: whatsapp-automation
+    environment: development
+  annotations: {}
+
+# ServiceAccount configuration
+serviceAccount:
+  create: true
+  name: whatsapp-automation
+  annotations: {}
+  automountServiceAccountToken: true
+
+# Image configuration
+image:
+  registry: ghcr.io
+  repository: whatsapp-automation
+  pullPolicy: IfNotPresent
+  tag: "latest"
+  pullSecrets: []
+
+# API Server configuration
+api:
+  enabled: true
+  replicaCount: 1
+  image:
+    repository: whatsapp-automation-api
+    tag: ""
+  resources:
+    limits:
+      cpu: "1000m"
+      memory: "1Gi"
+    requests:
+      cpu: "250m"
+      memory: "256Mi"
+  # Autoscaling
+  autoscaling:
+    enabled: true
+    minReplicas: 1
+    maxReplicas: 5
+    targetCPUUtilizationPercentage: 70
+    targetMemoryUtilizationPercentage: 80
+    behavior:
+      scaleDown:
+        stabilizationWindowSeconds: 300
+        policies:
+          - type: Percent
+            value: 10
+            periodSeconds: 60
+      scaleUp:
+        stabilizationWindowSeconds: 0
+        policies:
+          - type: Percent
+            value: 100
+            periodSeconds: 15
+          - type: Pods
+            value: 4
+            periodSeconds: 15
+        selectPolicy: Max
+  # Health checks
+  healthChecks:
+    liveness:
+      enabled: true
+      initialDelaySeconds: 30
+      periodSeconds: 10
+      timeoutSeconds: 5
+      failureThreshold: 3
+      successThreshold: 1
+    readiness:
+      enabled: true
+      initialDelaySeconds: 10
+      periodSeconds: 5
+      timeoutSeconds: 3
+      failureThreshold: 3
+      successThreshold: 1
+    startup:
+      enabled: true
+      initialDelaySeconds: 5
+      periodSeconds: 5
+      timeoutSeconds: 3
+      failureThreshold: 30
+  # Service configuration
+  service:
+    type: ClusterIP
+    port: 8000
+    targetPort: 8000
+    annotations: {}
+  # Ingress configuration
+  ingress:
+    enabled: true
+    className: nginx
+    annotations:
+      cert-manager.io/cluster-issuer: letsencrypt-staging
+      nginx.ingress.kubernetes.io/rate-limit: "100"
+      nginx.ingress.kubernetes.io/proxy-body-size: "10m"
+    hosts:
+      - host: api.whatsapp-automation.local
+        paths:
+          - path: /
+            pathType: Prefix
+    tls:
+      - secretName: whatsapp-automation-api-tls
+        hosts:
+          - api.whatsapp-automation.local
+  # Environment variables
+  env: []
+  envFrom: []
+  # Command and args
+  command: []
+  args: []
+  # Lifecycle hooks
+  lifecycle: {}
+  # Pod disruption budget
+  pdb:
+    enabled: true
+    minAvailable: 1
+    maxUnavailable: ""
+  # Network policy
+  networkPolicy:
+    enabled: true
+    ingress:
+      - from:
+          - namespaceSelector:
+              matchLabels:
+                name: ingress-nginx
+        ports:
+          - protocol: TCP
+            port: 8000
+      - from:
+          - podSelector:
+              matchLabels:
+                app.kubernetes.io/name: whatsapp-automation-dashboard
+        ports:
+          - protocol: TCP
+            port: 8000
+
+# Worker configuration
+worker:
+  enabled: true
+  replicaCount: 2
+  image:
+    repository: whatsapp-automation-worker
+    tag: ""
+  resources:
+    limits:
+      cpu: "2000m"
+      memory: "2Gi"
+    requests:
+      cpu: "500m"
+      memory: "512Mi"
+  autoscaling:
+    enabled: true
+    minReplicas: 2
+    maxReplicas: 10
+    targetCPUUtilizationPercentage: 60
+    targetMemoryUtilizationPercentage: 75
+    behavior:
+      scaleDown:
+        stabilizationWindowSeconds: 300
+      scaleUp:
+        stabilizationWindowSeconds: 0
+  healthChecks:
+    liveness:
+      enabled: true
+      initialDelaySeconds: 60
+      periodSeconds: 30
+      timeoutSeconds: 10
+      failureThreshold: 3
+    readiness:
+      enabled: true
+      initialDelaySeconds: 15
+      periodSeconds: 10
+      timeoutSeconds: 5
+      failureThreshold: 3
+    startup:
+      enabled: true
+      initialDelaySeconds: 10
+      periodSeconds: 10
+      timeoutSeconds: 5
+      failureThreshold: 30
+  env: []
+  envFrom: []
+  command: []
+  args: []
+  pdb:
+    enabled: true
+    minAvailable: 1
+  networkPolicy:
+    enabled: true
+    ingress:
+      - from:
+          - podSelector:
+              matchLabels:
+                app.kubernetes.io/name: whatsapp-automation-api
+        ports:
+          - protocol: TCP
+            port: 8001
+      - from:
+          - podSelector:
+              matchLabels:
+                app.kubernetes.io/name: whatsapp-automation-scheduler
+        ports:
+          - protocol: TCP
+            port: 8001
+
+# Scheduler configuration
+scheduler:
+  enabled: true
+  replicaCount: 1
+  image:
+    repository: whatsapp-automation-scheduler
+    tag: ""
+  resources:
+    limits:
+      cpu: "500m"
+      memory: "512Mi"
+    requests:
+      cpu: "100m"
+      memory: "128Mi"
+  healthChecks:
+    liveness:
+      enabled: true
+      initialDelaySeconds: 30
+      periodSeconds: 10
+      timeoutSeconds: 5
+      failureThreshold: 3
+    readiness:
+      enabled: true
+      initialDelaySeconds: 10
+      periodSeconds: 5
+      timeoutSeconds: 3
+      failureThreshold: 3
+    startup:
+      enabled: true
+      initialDelaySeconds: 5
+      periodSeconds: 5
+      timeoutSeconds: 3
+      failureThreshold: 30
+  env: []
+  envFrom: []
+  command: []
+  args: []
+  pdb:
+    enabled: true
+    minAvailable: 1
+
+# Dashboard configuration
+dashboard:
+  enabled: true
+  replicaCount: 1
+  image:
+    repository: whatsapp-automation-dashboard
+    tag: ""
+  resources:
+    limits:
+      cpu: "500m"
+      memory: "512Mi"
+    requests:
+      cpu: "100m"
+      memory: "128Mi"
+  autoscaling:
+    enabled: false
+    minReplicas: 1
+    maxReplicas: 3
+    targetCPUUtilizationPercentage: 70
+  healthChecks:
+    liveness:
+      enabled: true
+      initialDelaySeconds: 30
+      periodSeconds: 10
+      timeoutSeconds: 5
+      failureThreshold: 3
+    readiness:
+      enabled: true
+      initialDelaySeconds: 10
+      periodSeconds: 5
+      timeoutSeconds: 3
+      failureThreshold: 3
+    startup:
+      enabled: true
+      initialDelaySeconds: 5
+      periodSeconds: 5
+      timeoutSeconds: 3
+      failureThreshold: 30
+  service:
+    type: ClusterIP
+    port: 3000
+    targetPort: 3000
+    annotations: {}
+  ingress:
+    enabled: true
+    className: nginx
+    annotations:
+      cert-manager.io/cluster-issuer: letsencrypt-staging
+      nginx.ingress.kubernetes.io/proxy-body-size: "10m"
+    hosts:
+      - host: dashboard.whatsapp-automation.local
+        paths:
+          - path: /
+            pathType: Prefix
+    tls:
+      - secretName: whatsapp-automation-dashboard-tls
+        hosts:
+          - dashboard.whatsapp-automation.local
+  env: []
+  envFrom: []
+  command: []
+  args: []
+  pdb:
+    enabled: true
+    minAvailable: 1
+  networkPolicy:
+    enabled: true
+    ingress:
+      - from:
+          - namespaceSelector:
+              matchLabels:
+                name: ingress-nginx
+        ports:
+          - protocol: TCP
+            port: 3000
+
+# Init containers for database migrations
+initContainers:
+  migration:
+    enabled: true
+    image:
+      repository: whatsapp-automation-migration
+      tag: ""
+    resources:
+      limits:
+        cpu: "500m"
+        memory: "512Mi"
+      requests:
+        cpu: "100m"
+        memory: "128Mi"
+    env: []
+    envFrom: []
+    command: ["/app/migrate"]
+    args: ["up"]
+  seed:
+    enabled: false
+    image:
+      repository: whatsapp-automation-seed
+      tag: ""
+    resources:
+      limits:
+        cpu: "250m"
+        memory: "256Mi"
+      requests:
+        cpu: "50m"
+        memory: "64Mi"
+    command: ["/app/seed"]
+    args: ["run"]
+
+# PostgreSQL configuration
+postgresql:
+  enabled: true
+  auth:
+    username: whatsapp
+    password: ""
+    database: whatsapp_automation
+    existingSecret: ""
+  primary:
+    resources:
+      limits:
+        cpu: "1000m"
+        memory: "2Gi"
+      requests:
+        cpu: "250m"
+        memory: "512Mi"
+    persistence:
+      enabled: true
+      size: 20Gi
+      storageClass: ""
+    initdb:
+      scripts: {}
+    podSecurityContext:
+      runAsUser: 1000
+      runAsGroup: 1000
+      fsGroup: 1000
+    containerSecurityContext:
+      runAsNonRoot: true
+      runAsUser: 1000
+      capabilities:
+        drop:
+          - ALL
+
+# Redis configuration
+redis:
+  enabled: true
+  auth:
+    enabled: true
+    password: ""
+    existingSecret: ""
+  architecture: standalone
+  master:
+    resources:
+      limits:
+        cpu: "500m"
+        memory: "1Gi"
+      requests:
+        cpu: "100m"
+        memory: "256Mi"
+    persistence:
+      enabled: true
+      size: 8Gi
+      storageClass: ""
+    podSecurityContext:
+      runAsUser: 1000
+      runAsGroup: 1000
+      fsGroup: 1000
+    containerSecurityContext:
+      runAsNonRoot: true
+      runAsUser: 1000
+      capabilities:
+        drop:
+          - ALL
+
+# MinIO configuration
+minio:
+  enabled: true
+  auth:
+    rootUser: minioadmin
+    rootPassword: ""
+    existingSecret: ""
+  mode: standalone
+  resources:
+    limits:
+      cpu: "1000m"
+      memory: "2Gi"
+    requests:
+      cpu: "250m"
+      memory: "512Mi"
+  persistence:
+    enabled: true
+    size: 50Gi
+    storageClass: ""
+  podSecurityContext:
+    runAsUser: 1000
+    runAsGroup: 1000
+    fsGroup: 1000
+  containerSecurityContext:
+    runAsNonRoot: true
+    runAsUser: 1000
+    capabilities:
+      drop:
+        - ALL
+  buckets:
+    - name: whatsapp-media
+      policy: private
+    - name: whatsapp-backups
+      policy: private
+    - name: whatsapp-templates
+      policy: public
+
+# MeiliSearch configuration
+meilisearch:
+  enabled: true
+  auth:
+    masterKey: ""
+    existingSecret: ""
+  resources:
+    limits:
+      cpu: "1000m"
+      memory: "2Gi"
+    requests:
+      cpu: "250m"
+      memory: "512Mi"
+  persistence:
+    enabled: true
+    size: 10Gi
+    storageClass: ""
+  podSecurityContext:
+    runAsUser: 1000
+    runAsGroup: 1000
+    fsGroup: 1000
+  containerSecurityContext:
+    runAsNonRoot: true
+    runAsUser: 1000
+    capabilities:
+      drop:
+        - ALL
+
+# Prometheus configuration
+prometheus:
+  enabled: true
+  prometheus:
+    prometheusSpec:
+      retention: 15d
+      retentionSize: 10GiB
+      resources:
+        limits:
+          cpu: "2000m"
+          memory: "4Gi"
+        requests:
+          cpu: "500m"
+          memory: "1Gi"
+      storageSpec:
+        volumeClaimTemplate:
+          spec:
+            storageClassName: ""
+            resources:
+              requests:
+                storage: 50Gi
+
+# Grafana configuration
+grafana:
+  enabled: true
+  adminPassword: ""
+  adminUser: admin
+  persistence:
+    enabled: true
+    size: 10Gi
+    storageClassName: ""
+  resources:
+    limits:
+      cpu: "500m"
+      memory: "1Gi"
+    requests:
+      cpu: "100m"
+      memory: "256Mi"
+  datasources:
+    datasources.yaml:
+      apiVersion: 1
+      datasources:
+        - name: Prometheus
+          type: prometheus
+          url: http://{{ .Release.Name }}-prometheus-server
+          access: proxy
+          isDefault: true
+        - name: Loki
+          type: loki
+          url: http://{{ .Release.Name }}-loki:3100
+          access: proxy
+
+# Loki configuration
+loki:
+  enabled: true
+  loki:
+    structuredConfig:
+      schema_config:
+        configs:
+          - from: "2024-01-01"
+            store: boltdb-shipper
+            object_store: filesystem
+            schema: v11
+            index:
+              prefix: index_
+              period: 24h
+      limits_config:
+        ingestion_rate_mb: 10
+        ingestion_burst_size_mb: 20
+    persistence:
+      enabled: true
+      size: 20Gi
+      storageClassName: ""
+    resources:
+      limits:
+        cpu: "1000m"
+        memory: "2Gi"
+      requests:
+        cpu: "250m"
+        memory: "512Mi"
+
+# Monitoring configuration
+monitoring:
+  serviceMonitor:
+    enabled: true
+    interval: 30s
+    scrapeTimeout: 10s
+    additionalLabels:
+      release: prometheus
+  prometheusRule:
+    enabled: true
+    additionalLabels:
+      release: prometheus
+  grafanaDashboard:
+    enabled: true
+    additionalLabels:
+      grafana_dashboard: "1"
+
+# External Secrets configuration
+externalSecrets:
+  enabled: false
+  secretStoreRef:
+    name: cluster-secret-store
+    kind: ClusterSecretStore
+  secrets:
+    - name: whatsapp-automation-secrets
+      target:
+        name: whatsapp-automation-secrets
+        creationPolicy: Owner
+      data:
+        - secretKey: database-url
+          remoteRef:
+            key: whatsapp-automation/database-url
+        - secretKey: redis-url
+          remoteRef:
+            key: whatsapp-automation/redis-url
+        - secretKey: minio-access-key
+          remoteRef:
+            key: whatsapp-automation/minio-access-key
+        - secretKey: minio-secret-key
+          remoteRef:
+            key: whatsapp-automation/minio-secret-key
+        - secretKey: meilisearch-master-key
+          remoteRef:
+            key: whatsapp-automation/meilisearch-master-key
+        - secretKey: whatsapp-api-token
+          remoteRef:
+            key: whatsapp-automation/whatsapp-api-token
+        - secretKey: jwt-secret
+          remoteRef:
+            key: whatsapp-automation/jwt-secret
+        - secretKey: encryption-key
+          remoteRef:
+            key: whatsapp-automation/encryption-key
+
+# Backup configuration
+backup:
+  enabled: false
+  schedule: "0 2 * * *"
+  image:
+    repository: whatsapp-automation-backup
+    tag: ""
+  resources:
+    limits:
+      cpu: "500m"
+      memory: "1Gi"
+    requests:
+      cpu: "100m"
+      memory: "256Mi"
+  retention:
+    daily: 7
+    weekly: 4
+    monthly: 6
+  destination:
+    type: s3
+    bucket: whatsapp-automation-backups
+    region: us-east-1
+    endpoint: ""
+    accessKey: ""
+    secretKey: ""
+
+# Tests
+tests:
+  enabled: true
+  image:
+    repository: whatsapp-automation-test
+    tag: ""
+  resources:
+    limits:
+      cpu: "250m"
+      memory: "256Mi"
+    requests:
+      cpu: "50m"
+      memory: "64Mi"

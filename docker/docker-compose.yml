@@ -1,0 +1,264 @@
+# WhatsApp Automation Platform - Production Docker Compose
+# Production-ready stack (use with proper secrets management)
+
+version: '3.8'
+
+services:
+  # PostgreSQL Database
+  postgres:
+    image: postgres:16-alpine
+    container_name: wa-postgres
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-whatsapp}
+      POSTGRES_PASSWORD_FILE: /run/secrets/postgres_password
+      POSTGRES_DB: ${POSTGRES_DB:-whatsapp_sync}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    networks:
+      - wa-network
+    deploy:
+      resources:
+        limits:
+          memory: 2G
+        reservations:
+          memory: 1G
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-whatsapp} -d ${POSTGRES_DB:-whatsapp_sync}"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  # Redis for caching, sessions, and task queue
+  redis:
+    image: redis:7-alpine
+    container_name: wa-redis
+    command: redis-server --appendonly yes --maxmemory 512mb --maxmemory-policy allkeys-lru --requirepass-file /run/secrets/redis_password
+    volumes:
+      - redis_data:/data
+    networks:
+      - wa-network
+    deploy:
+      resources:
+        limits:
+          memory: 1G
+        reservations:
+          memory: 512M
+    healthcheck:
+      test: ["CMD", "redis-cli", "-a", "$$REDIS_PASSWORD", "ping"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  # MinIO for S3-compatible object storage
+  minio:
+    image: minio/minio:latest
+    container_name: wa-minio
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER_FILE: /run/secrets/minio_user
+      MINIO_ROOT_PASSWORD_FILE: /run/secrets/minio_password
+    volumes:
+      - minio_data:/data
+    networks:
+      - wa-network
+    deploy:
+      resources:
+        limits:
+          memory: 2G
+        reservations:
+          memory: 1G
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:9000/minio/health/live"]
+      interval: 30s
+      timeout: 20s
+      retries: 3
+
+  # Meilisearch for full-text search
+  meilisearch:
+    image: getmeili/meilisearch:v1.8
+    container_name: wa-meilisearch
+    environment:
+      MEILI_MASTER_KEY_FILE: /run/secrets/meilisearch_key
+      MEILI_NO_ANALYTICS: "true"
+    volumes:
+      - meilisearch_data:/meili_data
+    networks:
+      - wa-network
+    deploy:
+      resources:
+        limits:
+          memory: 2G
+        reservations:
+          memory: 1G
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:7700/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  # Main Application
+  app:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile
+      target: production
+    container_name: wa-app
+    environment:
+      - APP_ENV=production
+      - DATABASE_URL=postgresql+asyncpg://${POSTGRES_USER:-whatsapp}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-whatsapp_sync}
+      - REDIS_URL=redis://:${REDIS_PASSWORD}@redis:6379/0
+      - S3_ENDPOINT=http://minio:9000
+      - S3_ACCESS_KEY_FILE=/run/secrets/minio_user
+      - S3_SECRET_KEY_FILE=/run/secrets/minio_password
+      - S3_BUCKET=${S3_BUCKET:-whatsapp-media}
+      - S3_USE_SSL=false
+      - OTEL_EXPORTER_OTLP_ENDPOINT=${OTEL_EXPORTER_OTLP_ENDPOINT:-http://jaeger:4317}
+      - MEILISEARCH_URL=http://meilisearch:7700
+      - MEILISEARCH_API_KEY_FILE=/run/secrets/meilisearch_key
+      - SECRET_KEY_FILE=/run/secrets/secret_key
+      - ENCRYPTION_KEY_FILE=/run/secrets/encryption_key
+    volumes:
+      - app_data:/app/data
+      - app_logs:/app/logs
+      - app_media:/app/media
+    ports:
+      - "8000:8000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      minio:
+        condition: service_healthy
+      meilisearch:
+        condition: service_healthy
+    networks:
+      - wa-network
+    deploy:
+      replicas: 3
+      resources:
+        limits:
+          memory: 1G
+        reservations:
+          memory: 512M
+      restart_policy:
+        condition: on-failure
+        delay: 5s
+        max_attempts: 3
+      update_config:
+        parallelism: 1
+        delay: 10s
+        order: start-first
+
+  # Celery Worker for async tasks
+  worker:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile
+      target: production
+    container_name: wa-worker
+    command: celery -A whatsapp_sync.ingestion.celery_app worker --loglevel=INFO --concurrency=8 --prefetch-multiplier=4
+    environment:
+      - APP_ENV=production
+      - DATABASE_URL=postgresql+asyncpg://${POSTGRES_USER:-whatsapp}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-whatsapp_sync}
+      - REDIS_URL=redis://:${REDIS_PASSWORD}@redis:6379/0
+      - S3_ENDPOINT=http://minio:9000
+      - S3_ACCESS_KEY_FILE=/run/secrets/minio_user
+      - S3_SECRET_KEY_FILE=/run/secrets/minio_password
+      - S3_BUCKET=${S3_BUCKET:-whatsapp-media}
+      - S3_USE_SSL=false
+      - OTEL_EXPORTER_OTLP_ENDPOINT=${OTEL_EXPORTER_OTLP_ENDPOINT:-http://jaeger:4317}
+      - MEILISEARCH_URL=http://meilisearch:7700
+      - MEILISEARCH_API_KEY_FILE=/run/secrets/meilisearch_key
+    volumes:
+      - app_data:/app/data
+      - app_logs:/app/logs
+      - app_media:/app/media
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      minio:
+        condition: service_healthy
+    networks:
+      - wa-network
+    deploy:
+      replicas: 2
+      resources:
+        limits:
+          memory: 1G
+        reservations:
+          memory: 512M
+      restart_policy:
+        condition: on-failure
+        delay: 5s
+        max_attempts: 3
+
+  # Celery Beat for scheduled tasks
+  scheduler:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile
+      target: production
+    container_name: wa-scheduler
+    command: celery -A whatsapp_sync.ingestion.celery_app beat --loglevel=INFO --scheduler celery.beat.PersistentScheduler
+    environment:
+      - APP_ENV=production
+      - DATABASE_URL=postgresql+asyncpg://${POSTGRES_USER:-whatsapp}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-whatsapp_sync}
+      - REDIS_URL=redis://:${REDIS_PASSWORD}@redis:6379/0
+    volumes:
+      - app_data:/app/data
+      - app_logs:/app/logs
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks:
+      - wa-network
+    deploy:
+      replicas: 1
+      resources:
+        limits:
+          memory: 256M
+        reservations:
+          memory: 128M
+      restart_policy:
+        condition: on-failure
+        delay: 5s
+        max_attempts: 3
+      placement:
+        constraints:
+          - node.role == manager
+
+volumes:
+  postgres_data:
+  redis_data:
+  minio_data:
+  meilisearch_data:
+  app_data:
+  app_logs:
+  app_media:
+
+networks:
+  wa-network:
+    driver: overlay
+    attachable: true
+    name: wa-network
+
+secrets:
+  postgres_password:
+    external: true
+  redis_password:
+    external: true
+  minio_user:
+    external: true
+  minio_password:
+    external: true
+  meilisearch_key:
+    external: true
+  secret_key:
+    external: true
+  encryption_key:
+    external: true

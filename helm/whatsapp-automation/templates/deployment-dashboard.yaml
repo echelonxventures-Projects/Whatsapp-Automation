@@ -1,0 +1,140 @@
+{{- if .Values.dashboard.enabled -}}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "whatsapp-automation.fullname" . }}-dashboard
+  namespace: {{ .Values.namespace.name | default .Release.Namespace }}
+  labels:
+    {{- include "whatsapp-automation.componentLabels" "dashboard" . | nindent 4 }}
+  annotations:
+    {{- if .Values.dashboard.annotations }}
+    {{- toYaml .Values.dashboard.annotations | nindent 4 }}
+    {{- end }}
+spec:
+  replicas: {{ .Values.dashboard.replicaCount }}
+  selector:
+    matchLabels:
+      {{- include "whatsapp-automation.componentSelectorLabels" "dashboard" . | nindent 6 }}
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 25%
+      maxUnavailable: 25%
+  template:
+    metadata:
+      labels:
+        {{- include "whatsapp-automation.componentLabels" "dashboard" . | nindent 8 }}
+      annotations:
+        {{- if .Values.dashboard.podAnnotations }}
+        {{- toYaml .Values.dashboard.podAnnotations | nindent 8 }}
+        {{- end }}
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "3000"
+        prometheus.io/path: "/metrics"
+        checksum/config: {{ include (print $.Template.BasePath "/configmap.yaml") . | sha256sum }}
+        checksum/secret: {{ include (print $.Template.BasePath "/secret.yaml") . | sha256sum }}
+    spec:
+      serviceAccountName: {{ include "whatsapp-automation.serviceAccountName" . }}
+      securityContext:
+        {{- include "whatsapp-automation.mergeSecurityContext" (dict "Values" .Values.dashboard "global" .Values.global) | nindent 8 }}
+      {{- if .Values.image.pullSecrets }}
+      imagePullSecrets:
+        {{- range .Values.image.pullSecrets }}
+        - name: {{ .name }}
+        {{- end }}
+      {{- end }}
+      containers:
+        - name: dashboard
+          image: {{ include "whatsapp-automation.componentImage" (dict "Values" .Values.dashboard "global" .Values.global) }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          {{- if .Values.dashboard.command }}
+          command: {{ toJson .Values.dashboard.command }}
+          {{- end }}
+          {{- if .Values.dashboard.args }}
+          args: {{ toJson .Values.dashboard.args }}
+          {{- end }}
+          ports:
+            - name: http
+              containerPort: {{ .Values.dashboard.service.targetPort }}
+              protocol: TCP
+            - name: metrics
+              containerPort: 9090
+              protocol: TCP
+          env:
+            {{- include "whatsapp-automation.mergeEnv" (dict "Values" .Values.dashboard "global" .Values.global) | nindent 12 }}
+          envFrom:
+            {{- include "whatsapp-automation.mergeEnvFrom" (dict "Values" .Values.dashboard "global" .Values.global) | nindent 12 }}
+            - configMapRef:
+                name: {{ include "whatsapp-automation.fullname" . }}-config
+            - secretRef:
+                name: {{ include "whatsapp-automation.fullname" . }}-secrets
+          resources:
+            {{- include "whatsapp-automation.mergeResources" (dict "Values" .Values.dashboard "global" .Values.global) | nindent 12 }}
+          {{- if .Values.dashboard.healthChecks.liveness.enabled }}
+          livenessProbe:
+            httpGet:
+              path: /health/live
+              port: http
+            initialDelaySeconds: {{ .Values.dashboard.healthChecks.liveness.initialDelaySeconds }}
+            periodSeconds: {{ .Values.dashboard.healthChecks.liveness.periodSeconds }}
+            timeoutSeconds: {{ .Values.dashboard.healthChecks.liveness.timeoutSeconds }}
+            failureThreshold: {{ .Values.dashboard.healthChecks.liveness.failureThreshold }}
+          {{- end }}
+          {{- if .Values.dashboard.healthChecks.readiness.enabled }}
+          readinessProbe:
+            httpGet:
+              path: /health/ready
+              port: http
+            initialDelaySeconds: {{ .Values.dashboard.healthChecks.readiness.initialDelaySeconds }}
+            periodSeconds: {{ .Values.dashboard.healthChecks.readiness.periodSeconds }}
+            timeoutSeconds: {{ .Values.dashboard.healthChecks.readiness.timeoutSeconds }}
+            failureThreshold: {{ .Values.dashboard.healthChecks.readiness.failureThreshold }}
+          {{- end }}
+          {{- if .Values.dashboard.healthChecks.startup.enabled }}
+          startupProbe:
+            httpGet:
+              path: /health/startup
+              port: http
+            initialDelaySeconds: {{ .Values.dashboard.healthChecks.startup.initialDelaySeconds }}
+            periodSeconds: {{ .Values.dashboard.healthChecks.startup.periodSeconds }}
+            timeoutSeconds: {{ .Values.dashboard.healthChecks.startup.timeoutSeconds }}
+            failureThreshold: {{ .Values.dashboard.healthChecks.startup.failureThreshold }}
+          {{- end }}
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+            - name: cache
+              mountPath: /.cache
+      volumes:
+        - name: tmp
+          emptyDir:
+            sizeLimit: 100Mi
+        - name: cache
+          emptyDir:
+            sizeLimit: 50Mi
+      {{- if .Values.dashboard.nodeSelector }}
+      nodeSelector:
+        {{- toYaml .Values.dashboard.nodeSelector | nindent 8 }}
+      {{- end }}
+      {{- if .Values.dashboard.affinity }}
+      affinity:
+        {{- toYaml .Values.dashboard.affinity | nindent 8 }}
+      {{- else }}
+      affinity:
+        podAntiAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+            - weight: 100
+              podAffinityTerm:
+                labelSelector:
+                  matchExpressions:
+                    - key: app.kubernetes.io/name
+                      operator: In
+                      values:
+                        - {{ include "whatsapp-automation.name" . }}-dashboard
+                topologyKey: kubernetes.io/hostname
+      {{- end }}
+      {{- if .Values.dashboard.tolerations }}
+      tolerations:
+        {{- toYaml .Values.dashboard.tolerations | nindent 8 }}
+      {{- end }}
+{{- end }}

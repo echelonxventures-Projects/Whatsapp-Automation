@@ -1,0 +1,179 @@
+{{- if .Values.api.enabled -}}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "whatsapp-automation.fullname" . }}-api
+  namespace: {{ .Values.namespace.name | default .Release.Namespace }}
+  labels:
+    {{- include "whatsapp-automation.componentLabels" "api" . | nindent 4 }}
+  annotations:
+    {{- if .Values.api.annotations }}
+    {{- toYaml .Values.api.annotations | nindent 4 }}
+    {{- end }}
+    {{- if .Values.global.annotations }}
+    {{- toYaml .Values.global.annotations | nindent 4 }}
+    {{- end }}
+spec:
+  replicas: {{ .Values.api.replicaCount }}
+  selector:
+    matchLabels:
+      {{- include "whatsapp-automation.componentSelectorLabels" "api" . | nindent 6 }}
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 25%
+      maxUnavailable: 25%
+  template:
+    metadata:
+      labels:
+        {{- include "whatsapp-automation.componentLabels" "api" . | nindent 8 }}
+      annotations:
+        {{- if .Values.api.podAnnotations }}
+        {{- toYaml .Values.api.podAnnotations | nindent 8 }}
+        {{- end }}
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "{{ .Values.api.service.targetPort }}"
+        prometheus.io/path: "/metrics"
+        checksum/config: {{ include (print $.Template.BasePath "/configmap.yaml") . | sha256sum }}
+        checksum/secret: {{ include (print $.Template.BasePath "/secret.yaml") . | sha256sum }}
+    spec:
+      serviceAccountName: {{ include "whatsapp-automation.serviceAccountName" . }}
+      securityContext:
+        {{- include "whatsapp-automation.mergeSecurityContext" (dict "Values" .Values.api "global" .Values.global) | nindent 8 }}
+      {{- if .Values.image.pullSecrets }}
+      imagePullSecrets:
+        {{- range .Values.image.pullSecrets }}
+        - name: {{ .name }}
+        {{- end }}
+      {{- end }}
+      {{- if .Values.api.initContainers.migration.enabled }}
+      initContainers:
+        - name: migration
+          image: {{ include "whatsapp-automation.componentImage" (dict "Values" .Values.api.initContainers.migration "global" .Values.global) }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          command: {{ toJson .Values.api.initContainers.migration.command }}
+          args: {{ toJson .Values.api.initContainers.migration.args }}
+          env:
+            {{- include "whatsapp-automation.mergeEnv" (dict "Values" .Values.api.initContainers.migration "global" .Values.global) | nindent 12 }}
+          envFrom:
+            {{- include "whatsapp-automation.mergeEnvFrom" (dict "Values" .Values.api.initContainers.migration "global" .Values.global) | nindent 12 }}
+          resources:
+            {{- toYaml .Values.api.initContainers.migration.resources | nindent 12 }}
+          securityContext:
+            {{- include "whatsapp-automation.mergeSecurityContext" (dict "Values" .Values.api.initContainers.migration "global" .Values.global) | nindent 12 }}
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+            - name: cache
+              mountPath: /.cache
+      {{- end }}
+      containers:
+        - name: api
+          image: {{ include "whatsapp-automation.componentImage" (dict "Values" .Values.api "global" .Values.global) }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          {{- if .Values.api.command }}
+          command: {{ toJson .Values.api.command }}
+          {{- end }}
+          {{- if .Values.api.args }}
+          args: {{ toJson .Values.api.args }}
+          {{- end }}
+          ports:
+            - name: http
+              containerPort: {{ .Values.api.service.targetPort }}
+              protocol: TCP
+            - name: metrics
+              containerPort: 9090
+              protocol: TCP
+          env:
+            {{- include "whatsapp-automation.mergeEnv" (dict "Values" .Values.api "global" .Values.global) | nindent 12 }}
+          envFrom:
+            {{- include "whatsapp-automation.mergeEnvFrom" (dict "Values" .Values.api "global" .Values.global) | nindent 12 }}
+            - configMapRef:
+                name: {{ include "whatsapp-automation.fullname" . }}-config
+            - secretRef:
+                name: {{ include "whatsapp-automation.fullname" . }}-secrets
+          resources:
+            {{- include "whatsapp-automation.mergeResources" (dict "Values" .Values.api "global" .Values.global) | nindent 12 }}
+          {{- if .Values.api.healthChecks.liveness.enabled }}
+          livenessProbe:
+            httpGet:
+              path: /health/live
+              port: http
+            initialDelaySeconds: {{ .Values.api.healthChecks.liveness.initialDelaySeconds }}
+            periodSeconds: {{ .Values.api.healthChecks.liveness.periodSeconds }}
+            timeoutSeconds: {{ .Values.api.healthChecks.liveness.timeoutSeconds }}
+            failureThreshold: {{ .Values.api.healthChecks.liveness.failureThreshold }}
+            successThreshold: {{ .Values.api.healthChecks.liveness.successThreshold }}
+          {{- end }}
+          {{- if .Values.api.healthChecks.readiness.enabled }}
+          readinessProbe:
+            httpGet:
+              path: /health/ready
+              port: http
+            initialDelaySeconds: {{ .Values.api.healthChecks.readiness.initialDelaySeconds }}
+            periodSeconds: {{ .Values.api.healthChecks.readiness.periodSeconds }}
+            timeoutSeconds: {{ .Values.api.healthChecks.readiness.timeoutSeconds }}
+            failureThreshold: {{ .Values.api.healthChecks.readiness.failureThreshold }}
+            successThreshold: {{ .Values.api.healthChecks.readiness.successThreshold }}
+          {{- end }}
+          {{- if .Values.api.healthChecks.startup.enabled }}
+          startupProbe:
+            httpGet:
+              path: /health/startup
+              port: http
+            initialDelaySeconds: {{ .Values.api.healthChecks.startup.initialDelaySeconds }}
+            periodSeconds: {{ .Values.api.healthChecks.startup.periodSeconds }}
+            timeoutSeconds: {{ .Values.api.healthChecks.startup.timeoutSeconds }}
+            failureThreshold: {{ .Values.api.healthChecks.startup.failureThreshold }}
+          {{- end }}
+          {{- if .Values.api.lifecycle }}
+          lifecycle:
+            {{- toYaml .Values.api.lifecycle | nindent 12 }}
+          {{- end }}
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+            - name: cache
+              mountPath: /.cache
+            {{- if .Values.persistence.enabled }}
+            - name: data
+              mountPath: /data
+            {{- end }}
+      volumes:
+        - name: tmp
+          emptyDir:
+            sizeLimit: 100Mi
+        - name: cache
+          emptyDir:
+            sizeLimit: 50Mi
+        {{- if .Values.persistence.enabled }}
+        - name: data
+          persistentVolumeClaim:
+            claimName: {{ include "whatsapp-automation.fullname" . }}-data
+        {{- end }}
+      {{- if .Values.api.nodeSelector }}
+      nodeSelector:
+        {{- toYaml .Values.api.nodeSelector | nindent 8 }}
+      {{- end }}
+      {{- if .Values.api.affinity }}
+      affinity:
+        {{- toYaml .Values.api.affinity | nindent 8 }}
+      {{- else }}
+      affinity:
+        podAntiAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+            - weight: 100
+              podAffinityTerm:
+                labelSelector:
+                  matchExpressions:
+                    - key: app.kubernetes.io/name
+                      operator: In
+                      values:
+                        - {{ include "whatsapp-automation.name" . }}-api
+                topologyKey: kubernetes.io/hostname
+      {{- end }}
+      {{- if .Values.api.tolerations }}
+      tolerations:
+        {{- toYaml .Values.api.tolerations | nindent 8 }}
+      {{- end }}
+{{- end }}

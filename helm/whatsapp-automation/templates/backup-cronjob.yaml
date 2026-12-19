@@ -1,0 +1,105 @@
+{{- if .Values.backup.enabled -}}
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: {{ include "whatsapp-automation.fullname" . }}-backup
+  namespace: {{ .Values.namespace.name | default .Release.Namespace }}
+  labels:
+    {{- include "whatsapp-automation.labels" . | nindent 4 }}
+spec:
+  schedule: "{{ .Values.backup.schedule }}"
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      template:
+        metadata:
+          labels:
+            {{- include "whatsapp-automation.labels" . | nindent 12 }}
+            app.kubernetes.io/component: backup
+        spec:
+          serviceAccountName: {{ include "whatsapp-automation.serviceAccountName" . }}
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 1000
+            runAsGroup: 1000
+            fsGroup: 1000
+          restartPolicy: OnFailure
+          containers:
+            - name: backup
+              image: {{ include "whatsapp-automation.componentImage" (dict "Values" .Values.backup "global" .Values.global) }}
+              imagePullPolicy: {{ .Values.image.pullPolicy }}
+              command:
+                - /bin/sh
+                - -c
+                - |
+                  set -e
+                  TIMESTAMP=$(date +%Y%m%d-%H%M%S)
+                  BACKUP_DIR="/backups/$TIMESTAMP"
+                  mkdir -p $BACKUP_DIR
+                  
+                  echo "Starting backup at $TIMESTAMP"
+                  
+                  # Backup PostgreSQL
+                  echo "Backing up PostgreSQL..."
+                  pg_dump -h $DATABASE_HOST -p $DATABASE_PORT -U $DATABASE_USER -d $DATABASE_NAME \
+                    --no-owner --no-privileges --clean --if-exists \
+                    | gzip > $BACKUP_DIR/postgresql-$TIMESTAMP.sql.gz
+                  
+                  # Backup Redis
+                  echo "Backing up Redis..."
+                  redis-cli -h $REDIS_HOST -p $REDIS_PORT --rdb $BACKUP_DIR/redis-$TIMESTAMP.rdb
+                  
+                  # Backup MeiliSearch
+                  echo "Backing up MeiliSearch..."
+                  curl -s -H "Authorization: Bearer $MEILISEARCH_MASTER_KEY" \
+                    $MEILISEARCH_HOST/dumps > $BACKUP_DIR/meilisearch-$TIMESTAMP.dump
+                  
+                  # Upload to S3
+                  echo "Uploading to S3..."
+                  aws s3 cp $BACKUP_DIR s3://$BACKUP_BUCKET/$TIMESTAMP/ --recursive
+                  
+                  # Cleanup old backups
+                  echo "Cleaning up old backups..."
+                  aws s3 ls s3://$BACKUP_BUCKET/ | while read -r line; do
+                    DATE=$(echo $line | awk '{print $1}')
+                    if [[ $(date -d "$DATE" +%s) -lt $(date -d "$(date -d "-{{ .Values.backup.retention.daily }} days")" +%s) ]]; then
+                      aws s3 rm s3://$BACKUP_BUCKET/$(echo $line | awk '{print $2}') --recursive
+                    fi
+                  done
+                  
+                  echo "Backup completed successfully"
+              env:
+                - name: BACKUP_BUCKET
+                  value: {{ .Values.backup.destination.bucket }}
+                - name: AWS_DEFAULT_REGION
+                  value: {{ .Values.backup.destination.region }}
+                {{- if .Values.backup.destination.endpoint }}
+                - name: AWS_ENDPOINT_URL
+                  value: {{ .Values.backup.destination.endpoint }}
+                {{- end }}
+                - name: AWS_ACCESS_KEY_ID
+                  valueFrom:
+                    secretKeyRef:
+                      name: {{ .Values.backup.destination.existingSecret | default (printf "%s-backup-secret" (include "whatsapp-automation.fullname" .)) }}
+                      key: access-key
+                - name: AWS_SECRET_ACCESS_KEY
+                  valueFrom:
+                    secretKeyRef:
+                      name: {{ .Values.backup.destination.existingSecret | default (printf "%s-backup-secret" (include "whatsapp-automation.fullname" .)) }}
+                      key: secret-key
+              envFrom:
+                - configMapRef:
+                    name: {{ include "whatsapp-automation.fullname" . }}-config
+                - secretRef:
+                    name: {{ include "whatsapp-automation.fullname" . }}-secrets
+              resources:
+                {{- toYaml .Values.backup.resources | nindent 14 }}
+          {{- if .Values.image.pullSecrets }}
+          imagePullSecrets:
+            {{- range .Values.image.pullSecrets }}
+            - name: {{ .name }}
+            {{- end }}
+          {{- end }}
+{{- end }}
